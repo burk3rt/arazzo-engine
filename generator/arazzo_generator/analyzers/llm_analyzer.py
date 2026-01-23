@@ -8,7 +8,7 @@ OpenAPI specifications.
 from typing import Any
 
 from arazzo_generator.analyzers.base_analyzer import BaseAnalyzer
-from arazzo_generator.llm.litellm_service import LiteLLMService
+from arazzo_generator.llm import BaseLLMService, LiteLLMService
 from arazzo_generator.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -29,6 +29,7 @@ class LLMAnalyzer(BaseAnalyzer):
         api_key: str | None = None,
         llm_model: str | None = None,
         llm_provider: str | None = None,
+        llm_service: BaseLLMService | None = None,
     ):
         """Initialize the LLM-based analyzer.
 
@@ -43,6 +44,8 @@ class LLMAnalyzer(BaseAnalyzer):
             api_key: API key for the LLM service (overrides config if provided)
             llm_model: LLM model to use (overrides config if provided)
             llm_provider: LLM provider to use (overrides config if provided)
+            llm_service: Optional pre-configured LLM service instance (for dependency injection).
+                        If provided, api_key, llm_model, and llm_provider are ignored.
         """
         super().__init__(endpoints, relationships)
         self.schemas = schemas
@@ -51,16 +54,20 @@ class LLMAnalyzer(BaseAnalyzer):
         self.request_bodies = request_bodies
         self.spec = spec
 
-        # Initialize LLM service with provided config or use defaults from config
-        llm_kwargs = {}
-        if api_key is not None:
-            llm_kwargs["api_key"] = api_key
-        if llm_model is not None:
-            llm_kwargs["llm_model"] = llm_model
-        if llm_provider is not None:
-            llm_kwargs["llm_provider"] = llm_provider
+        # Use provided LLM service or create a new one
+        if llm_service is not None:
+            self.llm_service = llm_service
+        else:
+            # Initialize LLM service with provided config or use defaults from config
+            llm_kwargs = {}
+            if api_key is not None:
+                llm_kwargs["api_key"] = api_key
+            if llm_model is not None:
+                llm_kwargs["llm_model"] = llm_model
+            if llm_provider is not None:
+                llm_kwargs["llm_provider"] = llm_provider
 
-        self.llm_service = LiteLLMService(**llm_kwargs)
+            self.llm_service = LiteLLMService(**llm_kwargs)
 
     def is_available(self) -> bool:
         """Check if the LLM service is available.

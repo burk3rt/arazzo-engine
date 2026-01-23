@@ -71,6 +71,12 @@ def cli():
     multiple=True,
     help="User-requested workflow description to generate. Repeat for multiple descriptions.",
 )
+@click.option(
+    "--llm-backend",
+    type=click.Choice(["litellm", "portkey"]),
+    default="litellm",
+    help="LLM backend to use. 'litellm' uses LiteLLM, 'portkey' uses Portkey AI Gateway.",
+)
 @click.option("--verbose", "-v", is_flag=True, default=False, help="Enable verbose output.")
 def generate(
     url: str,
@@ -83,6 +89,7 @@ def generate(
     llm_model: str | None,
     llm_provider: str | None,
     workflow_descriptions: tuple[str],
+    llm_backend: str,
 ):
     """Generate an Arazzo spec from an OpenAPI spec URL.
 
@@ -98,6 +105,23 @@ def generate(
         log_level = "DEBUG" if verbose else None
         setup_logging(log_level=log_level)
 
+        # Create LLM service based on backend choice
+        llm_service = None
+        if llm_backend == "portkey":
+            from arazzo_generator.llm import PortkeyLLMService
+
+            # For Portkey, we use the model directly (provider is handled by virtual key)
+            portkey_kwargs = {}
+            if llm_model:
+                portkey_kwargs["model"] = llm_model
+            if llm_provider:
+                portkey_kwargs["provider"] = llm_provider
+
+            llm_service = PortkeyLLMService(**portkey_kwargs)
+            logger.info("Using Portkey AI Gateway as LLM backend")
+        # For 'litellm' backend, we don't need to create a service explicitly
+        # The generator will create a LiteLLMService with the provided parameters
+
         # Call the service function to generate the Arazzo specification
         arazzo_spec, arazzo_content, is_valid, validation_errors, fallback_used = generate_arazzo(
             url=url,
@@ -108,6 +132,7 @@ def generate(
             llm_model=llm_model,
             llm_provider=llm_provider,
             workflow_descriptions=(list(workflow_descriptions) if workflow_descriptions else None),
+            llm_service=llm_service,
         )
 
         # Log fallback warning if used when workflow_descriptions were provided and failed to generate valid workflows

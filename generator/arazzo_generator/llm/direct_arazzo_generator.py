@@ -6,11 +6,12 @@ using LLMs, bypassing the traditional generator workflow.
 
 import json
 import pathlib
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..generator.output_mapping_validator import OutputMappingValidator
 from ..generator.reference_validator import ReferenceValidator
-from ..llm.litellm_service import DateTimeEncoder, LiteLLMService
+from ..llm.base_llm_service import BaseLLMService, DateTimeEncoder
+from ..llm.litellm_service import LiteLLMService
 from ..utils.logging import get_logger, log_llm_prompt, log_llm_response, setup_log_directory
 from ..utils.serializer import ArazzoSerializer
 
@@ -37,6 +38,7 @@ class DirectArazzoGenerator:
         llm_model: str | None = None,
         llm_provider: str | None = None,
         workflow_descriptions: list[str] | None = None,
+        llm_service: BaseLLMService | None = None,
     ):
         """Initialize the direct Arazzo generator.
 
@@ -52,6 +54,8 @@ class DirectArazzoGenerator:
             llm_model: LLM model to use (overrides config if provided).
             llm_provider: LLM provider to use (overrides config if provided).
             workflow_descriptions: Optional list of user-requested workflow descriptions.
+            llm_service: Optional pre-configured LLM service instance (for dependency injection).
+                        If provided, api_key, llm_model, and llm_provider are ignored.
         """
         self.openapi_spec_url = openapi_spec_url
         self.endpoints = endpoints
@@ -62,16 +66,21 @@ class DirectArazzoGenerator:
         self.openapi_spec = openapi_spec
         self.workflow_descriptions = workflow_descriptions
 
-        # Initialize LLM service with provided config or use defaults from config
-        llm_kwargs = {}
-        if api_key is not None:
-            llm_kwargs["api_key"] = api_key
-        if llm_model is not None:
-            llm_kwargs["llm_model"] = llm_model
-        if llm_provider is not None:
-            llm_kwargs["llm_provider"] = llm_provider
+        # Use provided LLM service or create a new one
+        if llm_service is not None:
+            self.llm_service = llm_service
+        else:
+            # Initialize LLM service with provided config or use defaults from config
+            llm_kwargs = {}
+            if api_key is not None:
+                llm_kwargs["api_key"] = api_key
+            if llm_model is not None:
+                llm_kwargs["llm_model"] = llm_model
+            if llm_provider is not None:
+                llm_kwargs["llm_provider"] = llm_provider
 
-        self.llm_service = LiteLLMService(**llm_kwargs)
+            self.llm_service = LiteLLMService(**llm_kwargs)
+
         self.arazzo_spec = {}
 
         # Set up logging directory

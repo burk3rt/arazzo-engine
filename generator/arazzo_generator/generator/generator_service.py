@@ -7,7 +7,7 @@ from OpenAPI specifications, separated from interface concerns.
 import json
 import logging
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from arazzo_generator.analyzers.workflow_analysis_manager import WorkflowAnalysisManager
 from arazzo_generator.generator.arazzo_generator import ArazzoGenerator
@@ -17,6 +17,9 @@ from arazzo_generator.utils.exceptions import InvalidUserWorkflowError, SpecVali
 from arazzo_generator.utils.logging import get_logger
 from arazzo_generator.utils.serializer import ArazzoSerializer
 from arazzo_generator.validator.arazzo_validator import ArazzoValidator
+
+if TYPE_CHECKING:
+    from arazzo_generator.llm import BaseLLMService
 
 logger = get_logger(__name__)
 
@@ -32,6 +35,7 @@ def generate_arazzo(
     llm_provider: str | None = None,
     verbose: bool = False,
     workflow_descriptions: list[str] | None = None,
+    llm_service: "BaseLLMService | None" = None,
     _fallback_attempt: bool = False,  # Internal flag to prevent infinite recursion on fallback
 ) -> tuple[dict[str, Any], str, bool, list[str], bool]:
     """
@@ -48,6 +52,8 @@ def generate_arazzo(
         llm_provider: LLM provider to use (overrides config if provided)
         verbose: Enable verbose logging
         workflow_descriptions: Optional list of workflow descriptions (as strings) to guide the generator in creating specific workflows requested by the user. If provided, the generator will attempt to create only these workflows using the OpenAPI spec.
+        llm_service: Optional pre-configured LLM service instance (for dependency injection).
+                    If provided, api_key, llm_model, and llm_provider are ignored.
 
     Returns:
         Tuple containing:
@@ -94,6 +100,7 @@ def generate_arazzo(
             llm_model=llm_model,
             llm_provider=llm_provider,
             workflow_descriptions=workflow_descriptions,
+            llm_service=llm_service,
         )
 
         # Check if LLM service is available
@@ -125,6 +132,7 @@ def generate_arazzo(
             api_key=api_key,
             llm_model=llm_model,
             llm_provider=llm_provider,
+            llm_service=llm_service,
         )
         workflows = analysis_manager.analyze()
 
@@ -165,6 +173,7 @@ def generate_arazzo(
                     llm_provider=llm_provider,
                     verbose=verbose,
                     workflow_descriptions=None,
+                    llm_service=llm_service,
                     _fallback_attempt=True,
                 )
             logger.error("No valid workflows were found. Cannot generate Arazzo specification.")

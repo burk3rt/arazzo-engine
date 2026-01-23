@@ -4,11 +4,14 @@ This module contains the WorkflowManager class that coordinates the workflow
 analysis process.
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from arazzo_generator.utils.logging import get_logger
 
 from .llm_analyzer import LLMAnalyzer
+
+if TYPE_CHECKING:
+    from arazzo_generator.llm import BaseLLMService
 
 logger = get_logger(__name__)
 
@@ -31,6 +34,7 @@ class WorkflowAnalysisManager:
         llm_model: str | None = None,
         llm_provider: str | None = None,
         workflow_descriptions: list[str] | None = None,
+        llm_service: "BaseLLMService | None" = None,
     ):
         """Initialize the workflow manager.
 
@@ -45,6 +49,8 @@ class WorkflowAnalysisManager:
             llm_model: LLM model to use (overrides config if provided)
             llm_provider: LLM provider to use (overrides config if provided)
             workflow_descriptions: List of user-provided workflow descriptions
+            llm_service: Optional pre-configured LLM service instance (for dependency injection).
+                        If provided, api_key, llm_model, and llm_provider are ignored.
         """
         self.spec = spec
         self.endpoints = endpoints
@@ -58,6 +64,7 @@ class WorkflowAnalysisManager:
         self.api_key = api_key
         self.llm_model = llm_model
         self.llm_provider = llm_provider
+        self.llm_service = llm_service
 
         # Initialize relationships dictionary (used by analyzers)
         self.relationships = {}
@@ -79,6 +86,7 @@ class WorkflowAnalysisManager:
             api_key=self.api_key,
             llm_model=self.llm_model,
             llm_provider=self.llm_provider,
+            llm_service=self.llm_service,
         )
 
         # Check if LLM service is available

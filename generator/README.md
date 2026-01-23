@@ -343,6 +343,86 @@ llm_provider = "gemini"
 llm_model = "gemini/gemini-2.0-flash"
 ```
 
+#### LLM Backend Selection
+
+The generator supports two LLM backends:
+
+1. **LiteLLM (default)**: Direct integration with multiple LLM providers
+2. **Portkey**: AI Gateway with unified API access, observability, and reliability features
+
+##### Using LiteLLM (Default)
+
+LiteLLM is the default backend and works with environment variables for each provider:
+
+```bash
+# Set the API key for your chosen provider
+export GEMINI_API_KEY=your_key
+export ANTHROPIC_API_KEY=your_key
+export OPENAI_API_KEY=your_key
+
+# Generate using default backend
+arazzo-generator generate https://api.example.com/openapi.json -o output.json
+```
+
+##### Using Portkey AI Gateway
+
+Portkey provides a unified gateway with features like request logging, caching, fallbacks, and load balancing.
+
+**Step 1: Set up environment variables**
+
+```bash
+# Required: Portkey API key
+export PORTKEY_API_KEY=pk-xxxxx
+
+# Required: Virtual key for your LLM provider (get from Portkey dashboard)
+export PORTKEY_VIRTUAL_KEY=anthropic-xxxxx
+
+# Optional: Config ID for advanced routing (alternative to virtual key)
+# export PORTKEY_CONFIG=pc-xxxxx
+```
+
+**Step 2: Generate with Portkey backend**
+
+```bash
+arazzo-generator generate https://api.example.com/openapi.json \
+    --llm-backend portkey \
+    -o output.json
+```
+
+**Step 3: Verify in Portkey Dashboard**
+
+All requests will be logged in your [Portkey dashboard](https://app.portkey.ai/) for monitoring and debugging.
+
+##### Portkey Environment Variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `PORTKEY_API_KEY` | No* | Your Portkey admin API key |
+| `PORTKEY_VIRTUAL_KEY` | No* | Virtual key for the LLM provider (from Portkey dashboard) |
+| `PORTKEY_CONFIG` | No | Config ID for advanced routing |
+
+*At minimum, you need either:
+- `PORTKEY_API_KEY` + `PORTKEY_VIRTUAL_KEY` (standard setup), or
+- `PORTKEY_VIRTUAL_KEY` alone (for org setups where you only have virtual keys)
+
+##### Using the Portkey Wrapper Script
+
+A standalone wrapper script is available for easy Portkey usage:
+
+```bash
+# Located in src/jentic-arazzo-engine/
+python arazzo-portkey-generator.py https://api.example.com/openapi.json -o output.json
+
+# With options
+python arazzo-portkey-generator.py https://api.example.com/openapi.json \
+    --model claude-sonnet-4-20250514 \
+    --direct-llm \
+    -o output.json \
+    --verbose
+```
+
+Run `python arazzo-portkey-generator.py --help` for all available options.
+
 #### Logging Configuration
 
 The application uses a centralized logging system configured via the `config.toml` file in the project root. This system handles both application logs and LLM interaction logs (prompts and responses).
